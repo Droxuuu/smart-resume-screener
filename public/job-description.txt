@@ -1,0 +1,10 @@
+Senior Frontend Engineer (React/TypeScript)
+
+We are hiring a Senior Frontend Engineer to build and maintain our web application. The ideal candidate has 5+ years of production experience with React and TypeScript, experience with Next.js, strong testing practices, and familiarity with AWS services.
+
+Requirements:
+- 5+ years frontend experience
+- Expert with React and TypeScript
+- Experience with Next.js and server-side rendering
+- Comfortable writing unit and integration tests
+- Experience with cloud services (AWS preferred)

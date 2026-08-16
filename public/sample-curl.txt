@@ -1,0 +1,6 @@
+curl -X POST "http://localhost:3000/api/rank" \
+  -F "jobDescription=@public/job-description.txt" \
+  -F "resumes=@public/sample-resume-1.txt" \
+  -F "resumes=@public/sample-resume-2.txt"
+
+# On PowerShell use: curl is an alias for Invoke-WebRequest; use curl.exe or Invoke-RestMethod for multipart form uploads.

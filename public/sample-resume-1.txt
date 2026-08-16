@@ -1,0 +1,20 @@
+Alice Smith
+Senior Frontend Engineer
+
+Professional Summary:
+Senior Frontend Engineer with 6 years of experience building scalable React and TypeScript applications for web and mobile. Strong background in component design, performance optimization, and cross-team collaboration.
+
+Skills:
+- JavaScript, TypeScript, React, Next.js
+- Node.js, Express
+- CSS, Tailwind CSS, Responsive Design
+- Testing: Jest, React Testing Library
+- AWS: S3, Lambda
+
+Experience:
+Senior Frontend Engineer, Acme Corp (2019 - 2024)
+- Led frontend teams and implemented a reusable component library used across products.
+- Migrated legacy codebase to TypeScript and improved bundle sizes and load times.
+
+Education:
+B.S. Computer Science

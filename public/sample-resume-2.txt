@@ -1,0 +1,17 @@
+Bob Johnson
+Frontend Engineer
+
+Professional Summary:
+Frontend Engineer with 2 years of experience building React applications. Familiar with TypeScript and common front-end tooling.
+
+Skills:
+- JavaScript, React
+- Basic TypeScript
+- CSS, Responsive Layouts
+
+Experience:
+Frontend Engineer, Beta LLC (2022 - Present)
+- Contributed to feature development and bug fixes in customer-facing web app.
+
+Education:
+B.A. in Information Systems
