@@ -8,7 +8,7 @@ export const maxDuration = 60;
 const MAX_FILES = 15;
 const MAX_CHARS_PER_RESUME = 8000;
 
-const resultSchema = {
+const resultSchema: Schema = {
   type: SchemaType.ARRAY,
   items: {
     type: SchemaType.OBJECT,
@@ -27,30 +27,45 @@ const resultSchema = {
     },
     required: ["fileName", "candidateName", "score", "verdict", "matchedSkills", "gaps", "summary"],
   },
-} as unknown as Schema;
+};
+
+// Retry helper for transient 503 / 429 errors
+async function generateWithRetry(model: any, prompt: string, retries = 2) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await model.generateContent(prompt);
+    } catch (err: any) {
+      const isTransient = err?.status === 503 || err?.status === 429 || err?.message?.includes("503");
+      if (isTransient && attempt < retries) {
+        await new Promise((res) => setTimeout(res, 1500 * (attempt + 1)));
+        continue;
+      }
+      throw err;
+    }
+  }
+}
 
 export async function POST(req: NextRequest) {
-  const apiKey = process.env.GOOGLE_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
       {
-        error:
-          "GOOGLE_API_KEY is not set on the server. Add it as an environment variable (locally in .env.local, or in your Vercel project settings) and redeploy.",
+        error: "GEMINI_API_KEY or GOOGLE_API_KEY is not set on the server. Add it to .env.local and restart.",
       },
       { status: 500 }
     );
   }
 
   const formData = await req.formData();
-  let jobDescriptionRaw = formData.get("jobDescription");
+  const jobDescriptionRaw = formData.get("jobDescription");
   let jobDescription: string | null = null;
+
   if (jobDescriptionRaw instanceof File) {
-    jobDescription = (await (jobDescriptionRaw as File).text()).trim();
+    jobDescription = (await jobDescriptionRaw.text()).trim();
   } else if (typeof jobDescriptionRaw === "string") {
-    jobDescription = (jobDescriptionRaw as string).trim();
-  } else {
-    jobDescription = null;
+    jobDescription = jobDescriptionRaw.trim();
   }
+
   const files = formData.getAll("resumes").filter((f): f is File => f instanceof File);
 
   if (!jobDescription) {
@@ -78,7 +93,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("Resume extraction failed:", err);
     return NextResponse.json(
-      { error: "Couldn't read one of the uploaded files. Use PDF, DOCX, or TXT resumes." },
+      { error: "Couldn't parse one of the uploaded resumes. Ensure PDFs are text-based (not scanned images)." },
       { status: 400 }
     );
   }
@@ -86,14 +101,16 @@ export async function POST(req: NextRequest) {
   candidates = candidates.filter((c) => c.text.length > 0);
   if (candidates.length === 0) {
     return NextResponse.json(
-      { error: "No readable text was found in the uploaded resumes." },
+      { error: "No readable text found. If using PDFs, ensure they are not flat image scans." },
       { status: 400 }
     );
   }
 
   const genAI = new GoogleGenerativeAI(apiKey);
+  const modelName = process.env.GEMINI_MODEL || "gemini-1.5-flash";
+
   const model = genAI.getGenerativeModel({
-    model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+    model: modelName,
     generationConfig: {
       responseMimeType: "application/json",
       responseSchema: resultSchema,
@@ -101,11 +118,9 @@ export async function POST(req: NextRequest) {
     },
   });
 
-  const prompt = `You are a meticulous, unbiased technical recruiter. Score how well each candidate resume matches the job description below, on a 0-100 scale.
+  const prompt = `You are an expert, unbiased technical recruiter. Score how well each candidate matches the job description on a 0-100 scale.
 
-Judge only what's evidenced in the resume text: skills, years of relevant experience, tools, domain match, and seniority fit against the job description. Do not infer or reward demographic traits, names, gender, age, ethnicity, or any characteristic unrelated to job qualifications — ignore them entirely. If a resume is thin on evidence, score it low rather than guessing generously.
-
-For each candidate, return: fileName (exactly as given), candidateName (best guess from the resume, or the fileName if unclear), score, verdict, matchedSkills (concrete skills/requirements the resume evidences), gaps (concrete requirements the resume does NOT evidence), and a two-sentence summary explaining the score.
+Evaluate based only on verified evidence: skills, years of experience, tools, domain alignment, and seniority fit. Ignore demographic traits, personal names, gender, age, and ethnicity.
 
 JOB DESCRIPTION:
 """
@@ -119,7 +134,7 @@ ${candidates
 `;
 
   try {
-    const result = await model.generateContent(prompt);
+    const result = await generateWithRetry(model, prompt);
     const text = result.response.text();
     const parsed = JSON.parse(text) as Array<{
       fileName: string;
@@ -136,36 +151,37 @@ ${candidates
       .sort((a, b) => b.score - a.score);
 
     return NextResponse.json({ candidates: ranked });
-  } catch (err) {
+  } catch (err: any) {
     console.error("Gemini ranking failed:", err);
+
     if (process.env.NODE_ENV !== "production") {
-      // Fallback simple ranking for local development when Gemini fails.
-      const keywords = ["React", "TypeScript", "Next.js", "AWS", "Jest", "Testing"];
+      const keywords = ["React", "TypeScript", "Next.js", "AWS", "Jest", "Testing", "Node.js", "SQL"];
       const ranked = candidates
         .map((c) => {
           const text = c.text.toLowerCase();
           let score = 0;
           keywords.forEach((k) => {
-            if (text.includes(k.toLowerCase())) score += 20;
+            if (text.includes(k.toLowerCase())) score += 15;
           });
-          score = Math.max(0, Math.min(100, score));
+          score = Math.max(10, Math.min(100, score));
           return {
             fileName: c.fileName,
-            candidateName: c.fileName,
+            candidateName: c.fileName.replace(/\.[^/.]+$/, ""),
             score,
-            verdict: score >= 70 ? "Strong match" : score >= 40 ? "Possible match" : score >= 20 ? "Weak match" : "Not a match",
+            verdict: score >= 70 ? "Strong match" : score >= 40 ? "Possible match" : "Weak match",
             matchedSkills: keywords.filter((k) => c.text.toLowerCase().includes(k.toLowerCase())),
-            gaps: [],
-            summary: "Local fallback ranking used in dev mode.",
+            gaps: ["Production scale evaluation (Dev Fallback)"],
+            summary: "Dev mode mock evaluation (Gemini endpoint was unavailable).",
           };
         })
         .sort((a, b) => b.score - a.score);
+
       return NextResponse.json({ candidates: ranked });
     }
+
     return NextResponse.json(
-      { error: "The ranking model failed to respond. Check your GOOGLE_API_KEY and try again." },
-      { status: 502 }
+      { error: "The ranking model is temporarily busy. Please try again in a few moments." },
+      { status: 503 }
     );
   }
 }
-
