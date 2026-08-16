@@ -1,59 +1,97 @@
 @import "tailwindcss";
 
 :root {
-  --mist: #eef1f5;
-  --panel: #ffffff;
-  --ink: #14213d;
-  --ink-soft: #4a5674;
-  --line: #dbe0e8;
-  --amber: #d98e2b;
-  --amber-soft: #f6e3c2;
-  --teal: #2f6f62;
-  --teal-soft: #dcece7;
-  --rust: #b3462c;
-  --rust-soft: #f3ded8;
+  --bg: #0a0d0b;
+  --panel: #10140f;
+  --panel-raised: #141911;
+  --line: #23301f;
+  --line-bright: #3a4f33;
+  --text: #cdeed4;
+  --text-dim: #6f8a72;
+  --green: #52f593;
+  --green-soft: #123321;
+  --amber: #ffb238;
+  --amber-soft: #3a2a10;
+  --red: #ff6b57;
+  --red-soft: #3a1712;
 
-  --font-display: "Space Grotesk", sans-serif;
-  --font-body: "Inter", sans-serif;
-  --font-mono: "IBM Plex Mono", monospace;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
 @theme inline {
-  --color-mist: var(--mist);
+  --color-bg: var(--bg);
   --color-panel: var(--panel);
-  --color-ink: var(--ink);
-  --color-ink-soft: var(--ink-soft);
+  --color-panel-raised: var(--panel-raised);
   --color-line: var(--line);
+  --color-line-bright: var(--line-bright);
+  --color-text: var(--text);
+  --color-text-dim: var(--text-dim);
+  --color-green: var(--green);
+  --color-green-soft: var(--green-soft);
   --color-amber: var(--amber);
   --color-amber-soft: var(--amber-soft);
-  --color-teal: var(--teal);
-  --color-teal-soft: var(--teal-soft);
-  --color-rust: var(--rust);
-  --color-rust-soft: var(--rust-soft);
-  --font-display: var(--font-display);
-  --font-body: var(--font-body);
+  --color-red: var(--red);
+  --color-red-soft: var(--red-soft);
   --font-mono: var(--font-mono);
 }
 
 body {
-  background: var(--mist);
-  color: var(--ink);
-  font-family: var(--font-body);
-  background-image:
-    linear-gradient(var(--line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--line) 1px, transparent 1px);
-  background-size: 48px 48px;
-  background-position: -1px -1px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  position: relative;
+}
+
+/* Subtle CRT scanline texture — decorative, ignored by assistive tech */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 1px,
+    rgba(0, 0, 0, 0.15) 2px,
+    rgba(0, 0, 0, 0.15) 3px
+  );
+  opacity: 0.25;
 }
 
 ::selection {
-  background: var(--amber-soft);
-  color: var(--ink);
+  background: var(--green);
+  color: var(--bg);
 }
 
 *:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--green);
   outline-offset: 2px;
+}
+
+@keyframes blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.cursor::after {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 1em;
+  margin-left: 0.15em;
+  background: var(--green);
+  vertical-align: -0.15em;
+  animation: blink 1s step-end infinite;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.fade-in {
+  animation: fadeUp 0.35s ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -61,5 +99,8 @@ body {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+  .cursor::after {
+    opacity: 1;
   }
 }
